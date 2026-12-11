@@ -268,6 +268,15 @@ if __name__ == "__main__":
         r"\s+",
     ]
 
+    separators_python = [
+        r"\nclass\s+",
+        r"\ndef\s+",
+        r"\n\n",
+        r"\n",
+        r"\s+",
+        "",
+    ]
+
     data = test_path.read_text(encoding="utf-8")
 
     chunks = recursive_chunking(data, 20, separators_markdown)
