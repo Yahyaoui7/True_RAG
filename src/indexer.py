@@ -15,7 +15,6 @@ from tqdm import tqdm
 
 from src.chunking import chunk_markdown_file
 from src.chunking import chunk_python_file
-from src.chunking import chunk_text_file
 from src.config import (
     MAX_CHUNK_SIZE,
     INDEX_PATH,
@@ -91,8 +90,8 @@ class Index:
         batch_size = 5000
 
         for i in range(0, len(chunks), batch_size):
-            batch = chunks[i:i + batch_size]
-            batch_vectors = vectors[i:i + batch_size].tolist()
+            batch = chunks[i : i + batch_size]
+            batch_vectors = vectors[i : i + batch_size].tolist()
 
             self.collection.upsert(
                 ids=[str(chunk.id) for chunk in batch],
@@ -140,10 +139,8 @@ class Index:
         suffix = Path(path).suffix.lower()
         if suffix == ".py":
             return chunk_python_file(path, max_chunk_size=max_chunk_size)
-        elif suffix == ".md":
-            return chunk_markdown_file(path, max_chunk_size=max_chunk_size)
         else:
-            return chunk_text_file(path, max_chunk_size=max_chunk_size)
+            return chunk_markdown_file(path, max_chunk_size=max_chunk_size)
 
     def build_and_save_from_raw(
         self,

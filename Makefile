@@ -10,7 +10,6 @@ TOP_K = 10
 
 
 install:
-	pip install uv
 	$(UV) sync
 
 run:

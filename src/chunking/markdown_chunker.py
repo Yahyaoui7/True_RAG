@@ -1,118 +1,45 @@
-# from pathlib import Path
-
-# from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
-
-# from src.models import MinimalSource
-# from src.config import MAX_CHUNK_SIZE
-
-
-# def chunk_python_file(
-#     file_path: Path, max_chunk_size: int = MAX_CHUNK_SIZE
-# ) -> list[MinimalSource]:
-#     """Split .py file using LangChain RecursiveCharacterTextSplitter (Python).
-
-#     Preserves character indices via add_start_index=True.
-#     Enforces len(text) <= max_chunk_size and file_path as str.
-#     """
-#     file_path = Path(file_path)
-#     file_path_str = str(file_path)
-
-#     try:
-#         content = file_path.read_text(encoding="utf-8", errors="ignore")
-#     except (OSError, UnicodeError):
-#         return []
-
-#     if not content.strip():
-#         return []
-
-#     splitter = RecursiveCharacterTextSplitter.from_language(
-#         language=Language.PYTHON,
-#         chunk_size=max_chunk_size,
-#         chunk_overlap=0,
-#         add_start_index=True,
-#     )
-
-#     documents = splitter.create_documents([content])
-#     chunks: list[MinimalSource] = []
-#     for doc in documents:
-#         text: str = doc.page_content
-#         if not text.strip():
-#             continue
-#         # add_start_index puts char offset in metadata
-#         start: int = doc.metadata["start_index"]
-
-#         end = start + len(text)
-#         if content[start:end] != text:
-#             found = content.find(text, start)
-#             if found != -1:
-#                 start = found
-#                 end = start + len(text)
-#         chunks.append(
-#             MinimalSource(
-#                 text=text,
-#                 file_path=file_path_str,
-#                 first_character_index=start,
-#                 last_character_index=end,
-#             )
-#         )
-#     return chunks
-
-
-# if __name__ == "__main__":
-#     test_path = Path("data/raw/benchmarks/backend_request_func.py")
-#     if test_path.exists():
-#         chunks = chunk_python_file(test_path)
-#         for chunk in chunks:
-#             print("\n\n ---------------- ")
-#             print("start: ", chunk.first_character_index)
-#             print("end: ", chunk.last_character_index, "\n")
-#             print(chunk.text)
-#     else:
-#         print(f"Test file not found: {test_path}")
-#         # synthetic quick test
-
-from pydantic import BaseModel, Field
-
-from uuid import uuid4, UUID
-
-
-class MinimalSource(BaseModel):
-    id: UUID | str = Field(default_factory=uuid4)
-    text: str = Field(default="")
-    file_path: str
-    first_character_index: int
-    last_character_index: int
-
-
 from pathlib import Path
 
 
-def printer(chunks):
-    for i, chunk in enumerate(chunks):
-        print(f"\n--- Chunk {i + 1} ({len(chunk.text)} chars) ---")
-        print(chunk.first_character_index)
-        print(chunk.last_character_index)
-        print(chunk.text)
+from ..models import MinimalSource
 
 
-def chunk_markdown(data, MAX_CHUNK_SIZE, path_file):
+def chunk_markdown(data, max_chunk_size, path_file):
     content = []
 
-    for start in range(0, len(data), MAX_CHUNK_SIZE):
+    for start in range(0, len(data), max_chunk_size):
+        end = min(start + max_chunk_size, len(data))
+
         content.append(
             MinimalSource(
-                text=str(data[start : start + MAX_CHUNK_SIZE]),
+                text=data[start:end],
                 file_path=str(path_file),
                 first_character_index=start,
-                last_character_index=start + MAX_CHUNK_SIZE,
+                last_character_index=end,
             )
         )
 
     return content
 
 
+def chunk_markdown_file(path, max_chunk_size):
+    file_path = Path(path)
+    if not file_path.exists():
+        return []
+    data = file_path.read_text(encoding="utf-8")
+    return chunk_markdown(data, max_chunk_size, path)
+
+
 if __name__ == "__main__":
-    test_file = Path("test.md")
+
+    def printer(chunks):
+        for i, chunk in enumerate(chunks):
+            print(f"\n--- Chunk {i + 1} ({len(chunk.text)} chars) ---")
+            print(chunk.first_character_index)
+            print(chunk.last_character_index)
+            print(chunk.text)
+
+    test_file = Path("src/chunking/test.md")
     data = test_file.read_text()
-    content = chunk_markdown(data, 20, test_file)
+    content = chunk_markdown_file(test_file, 20)
     printer(content)
