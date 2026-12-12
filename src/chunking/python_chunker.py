@@ -1,4 +1,5 @@
-# from pathlib import Path
+from pathlib import Path
+import re
 
 # from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 
@@ -58,22 +59,106 @@
 #     return chunks
 
 
-# if __name__ == "__main__":
-#     test_path = Path("data/raw/benchmarks/backend_request_func.py")
-#     if test_path.exists():
-#         chunks = chunk_python_file(test_path)
-#         for chunk in chunks:
-#             print("\n\n ---------------- ")
-#             print("start: ", chunk.first_character_index)
-#             print("end: ", chunk.last_character_index, "\n")
-#             print(chunk.text)
+# def recursive_chunking(data, max_chunk_size: int, sep, i=0):
+
+#     if i < len(sep):
+#         print(sep[i])
+#         content = re.split(sep[i], data)
 #     else:
-#         print(f"Test file not found: {test_path}")
-#         # synthetic quick test
+#         return []
+#     final_content = []
+#     for i, con in enumerate(content, i + 1):
+#         if len(con) > max_chunk_size:
+#             nested_content = recursive_chunking(
+#                 con, max_chunk_size, sep, i + 1
+#             )
+#             if len(nested_content) != 0:
+#                 final_content.extend(nested_content)
+#         final_content.append(con)
+#     return final_content
 
+
+# import re
+
+
+# def recursive_chunking(data, max_chunk_size: int, sep, i=0):
+
+#     # 1. Fallback: all separators have been exhausted
+#     if i >= len(sep):
+#         final_content = []
+
+#         for start in range(0, len(data), max_chunk_size):
+#             chunk = data[start : start + max_chunk_size]
+#             final_content.append(chunk)
+#         return final_content
+#     content = re.split(sep[i], data)
+#     final_content = []
+
+#     for con in content:
+
+#         if len(con) > max_chunk_size:
+#             nested_content = recursive_chunking(
+#                 con, max_chunk_size, sep, i + 1
+#             )
+#             final_content.extend(nested_content)
+
+#         elif len(con) != 0:
+#             final_content.append(con)
+
+#     return final_content
+
+
+# def merge_chunks(content, max_size):
+#     if not content:
+#         return []
+
+#     final_content = []
+#     current_chunk = content[0]
+
+#     for con in content[1:]:
+#         if len(current_chunk) + len(con) <= max_size:
+#             current_chunk += con
+#         else:
+#             final_content.append(current_chunk)
+#             current_chunk = con
+
+#     final_content.append(current_chunk)
+
+#     return final_content
+
+
+# if __name__ == "__main__":
+#     test_path = Path("test.md")
+#     mark = [
+#         r"# ",
+#         r"## ",
+#         r"### ",
+#         r"#### ",
+#         r"##### ",
+#         r"###### ",
+#         r"\n\n",
+#         r"\n",
+#         r"[.?!]",
+#     ]
+
+#     try:
+#         data = test_path.read_text(encoding="utf-8", errors="ignore")
+#     except (OSError, UnicodeError):
+#         print("hhdghsdgf")
+#     if test_path.exists():
+#         data = recursive_chunking(data, 10, mark)
+#         data = merge_chunks(data, 10)
+#         for i, da in enumerate(data):
+#             print(da)
+#             print("\n--------\n")
+#     else:
+#         print("file path is file")
+
+
+import re
+from pathlib import Path
 from pydantic import BaseModel, Field
-
-from uuid import uuid4, UUID
+from uuid import UUID, uuid4
 
 
 class MinimalSource(BaseModel):
@@ -84,9 +169,6 @@ class MinimalSource(BaseModel):
     last_character_index: int
 
 
-from pathlib import Path
-
-
 def printer(chunks):
     for i, chunk in enumerate(chunks):
         print(f"\n--- Chunk {i + 1} ({len(chunk.text)} chars) ---")
@@ -95,24 +177,93 @@ def printer(chunks):
         print(chunk.text)
 
 
-def chunk_markdown(data, MAX_CHUNK_SIZE, path_file):
-    content = []
+def recursive_chunking(data: str, max_chunk_size: int, sep, i=0):
+    if max_chunk_size <= 0:
+        raise ValueError("max_chunk_size must be positive")
 
-    for start in range(0, len(data), MAX_CHUNK_SIZE):
-        content.append(
+    if len(data) <= max_chunk_size:
+        return [data] if data else []
+    if i >= len(sep):
+        return [
+            data[start : start + max_chunk_size]
+            for start in range(0, len(data), max_chunk_size)
+        ]
+
+    content = re.split(f"({sep[i]})", data)
+
+    chunks = []
+
+    for part in content:
+        if not part:
+            continue
+
+        if len(part) > max_chunk_size:
+            nested = recursive_chunking(part, max_chunk_size, sep, i + 1)
+            chunks.extend(nested)
+        else:
+            chunks.append(part)
+
+    return chunks
+
+
+def merge_chunks(content, max_size):
+    if not content:
+        return []
+
+    final_content = []
+    current_chunk = ""
+
+    for part in content:
+        if len(current_chunk) + len(part) <= max_size:
+            current_chunk += part
+        else:
+            if current_chunk:
+                final_content.append(current_chunk)
+
+            current_chunk = part
+
+    if current_chunk:
+        final_content.append(current_chunk)
+
+    return final_content
+
+
+def add_meta_data(chunks, file_path):
+    all_chunks = []
+    start = 0
+    for chunk in chunks:
+        end = start + len(chunk)
+        all_chunks.append(
             MinimalSource(
-                text=str(data[start : start + MAX_CHUNK_SIZE]),
-                file_path=str(path_file),
+                text=chunk,
+                file_path=str(file_path),
                 first_character_index=start,
-                last_character_index=start + MAX_CHUNK_SIZE,
+                last_character_index=end,
             )
         )
-
-    return content
+        start = end
+    return all_chunks
 
 
 if __name__ == "__main__":
-    test_file = Path("test.md")
-    data = test_file.read_text()
-    content = chunk_markdown(data, 20, test_file)
-    printer(content)
+    test_path = Path("python_splitter_sample.py")
+
+    separators_python = [
+        r"\nclass\s+",
+        r"\ndef\s+",
+        r"\n\n",
+        r"\n",
+        r"\s+",
+        "",
+    ]
+
+    data = test_path.read_text(encoding="utf-8")
+
+    chunks = recursive_chunking(data, 200, separators_python)
+    chunks = merge_chunks(chunks, 200)
+
+    # Verify that no text was lost
+    print("Original text preserved:", "".join(chunks) == data)
+    data = add_meta_data(chunks, test_path)
+    printer(data)
+    # printer(chunks)
