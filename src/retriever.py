@@ -133,10 +133,10 @@ class Searcher:
     def get_resources(self, query: str) -> list[MinimalSource]:
         """Perform hybrid retrieval combining BM25 and vector search."""
         lexical_result = self.lexical_searcha(query)
-        semantic_result = self.semantic_search(query)
-        # chunks = [chunk["chunk"] for chunk in lexical_result]
-        # return chunks
-        return self.wsf_hybrid_reriever(lexical_result, semantic_result)
+        # semantic_result = self.semantic_search(query)
+        chunks = [chunk["chunk"] for chunk in lexical_result]
+        return chunks
+        # return self.wsf_hybrid_reriever(lexical_result, semantic_result)
 
     def rrf_hybrid_retrieval(
         self,

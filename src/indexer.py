@@ -13,8 +13,10 @@ from src.models import MinimalSource
 import bm25s
 from tqdm import tqdm
 
-from src.chunking import chunk_markdown_file
-from src.chunking import chunk_python_file
+from src.chunking import (
+    chunk_markdown_file,
+    chunk_python_file,
+)
 from src.config import (
     MAX_CHUNK_SIZE,
     INDEX_PATH,
@@ -142,6 +144,7 @@ class Index:
         else:
             return chunk_markdown_file(path, max_chunk_size=max_chunk_size)
 
+
     def build_and_save_from_raw(
         self,
         max_chunk_size: int = MAX_CHUNK_SIZE,
@@ -183,8 +186,8 @@ class Index:
         lexical_index = self.build_lexical_index(chunks)
         self.save_lexical_index(lexical_index)
 
-        semantic_index = self.build_semantic_index(new_chunk)
-        self.save_semantic_index(semantic_index, new_chunk)
+        # semantic_index = self.build_semantic_index(new_chunk)
+        # self.save_semantic_index(semantic_index, new_chunk)
 
         print(
             f"Indexed {len(chunks)} chunks from "

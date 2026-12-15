@@ -4,5 +4,4 @@ from src.chunking.python_chunker import chunk_python_file
 __all__ = [
     "chunk_markdown_file",
     "chunk_python_file",
-
 ]

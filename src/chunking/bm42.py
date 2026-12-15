@@ -45,7 +45,7 @@ class BM42:
 
     PATTERN = r"[\s.,!?;:'\"()\[\]{}<>/\-\@\#\$\%\^\&\*\+\=\|\~\`]+"
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.id = 0
         self.vocab: Dict[str, int] = dict()
         self.ids: List[List[int]] = list()
@@ -101,20 +101,21 @@ class BM42:
 
     def tf_normalize(self, term: int, doc_id: int) -> float:
         """
-        How much should this term contribute to the document's score, considering
-        how often it appears and how long the document is?
+        How much should this term contribute to the document's score,
+        considering how often it appears and how long the document is?
 
 
-        Calculate how much a term should contribute to a document;s BM42 score,
+        Calculate how much a term should contribute to a document's BM42 score,
         considering how often it appears and the document's length.
 
-        Repeated occurrences have diminishing returns, and longer documents are
-        normalized according to `b` and the average document length (`avgd`)
+        Repeated occurrences have diminishing returns, and longer documents
+        are normalized using `b` and the average document length (`avgdl`).
 
         """
         term_tf = self.tf(term, doc_id)
         # return (
-        # term_tf * (k1 + 1) / (term_tf + k1 * (1 - b + b * doc_len / self.avgdl))
+        #     term_tf * (k1 + 1)
+        #     / (term_tf + k1 * (1 - b + b * doc_len / self.avgdl))
         # )  # ATIRE
         return term_tf / (
             term_tf
