@@ -1,0 +1,32 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Generated indexes and caches
+data/index_dir/
+data/processed/index_dir/
+*.pkl
+*.pickle
+cache.json
+
+# Downloaded datasets and third-party source
+data/raw/
+
+# IDE
+.vscode/
+.idea/
+
+
