@@ -1,0 +1,16 @@
+{
+    "1fb91fb9-2938-4783-9989-de6ea45ae8cc": {
+        "id": "1fb91fb9-2938-4783-9989-de6ea45ae8cc",
+        "text": "Python is a programming language",
+        "file_path": "docs/python.md",
+        "first_character_index": 0,
+        "last_character_index": 34
+    },
+    "185d2dfd-e791-409c-b6c0-1ccd6ffc09b0": {
+        "id": "185d2dfd-e791-409c-b6c0-1ccd6ffc09b0",
+        "text": "C is a low-level programming language",
+        "file_path": "docs/c.md",
+        "first_character_index": 0,
+        "last_character_index": 38
+    }
+}

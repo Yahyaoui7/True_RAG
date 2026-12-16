@@ -127,9 +127,7 @@ def chunk_python(
             data, tree.body, 0, len(data), line_starts, max_chunk_size
         )
     except SyntaxError:
-        pieces = split_with_separators(
-            data, max_chunk_size, PYTHON_SEPARATORS
-        )
+        pieces = split_with_separators(data, max_chunk_size, PYTHON_SEPARATORS)
 
     merged = merge_parts(pieces, max_chunk_size)
     sources = build_sources(merged, file_path)

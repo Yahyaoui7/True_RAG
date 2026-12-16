@@ -22,12 +22,10 @@ class Prompt:
             return ""
 
         return content[
-            chunk.first_character_index:chunk.last_character_index
+            chunk.first_character_index : chunk.last_character_index
         ]
 
-    def truncate_contexts(
-        self, contexts: list[str], budget: int
-    ) -> list[str]:
+    def truncate_contexts(self, contexts: list[str], budget: int) -> list[str]:
         """Truncate context snippets so total characters stay within budget."""
         lengths = 0
         result: list[str] = []

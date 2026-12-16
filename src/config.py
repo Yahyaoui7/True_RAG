@@ -38,3 +38,7 @@ FILE_METADATA = PROCESSED_DIR / "manifest.json"
 QWEN_MODEL_ID: str = "Qwen/Qwen3-0.6B"
 QWEN_MAX_NEW_TOKENS: int = 512
 QWEN_TEMPERATURE: float = 0.0  # deterministic
+
+
+DOCUMENTS_PATH = "data/processed/index_dir/documents.json"
+INVERTED_INDEXED_PATH = "data/processed/index_dir/inverted_index.json"

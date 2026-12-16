@@ -144,7 +144,6 @@ class Index:
         else:
             return chunk_markdown_file(path, max_chunk_size=max_chunk_size)
 
-
     def build_and_save_from_raw(
         self,
         max_chunk_size: int = MAX_CHUNK_SIZE,
