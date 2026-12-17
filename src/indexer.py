@@ -53,27 +53,16 @@ class Index:
         else:
             self.manifest = {}
 
-    def build_lexical_index(self, chunks: list[MinimalSource]) -> IndexData:
+    def build_lexical_index_and_save(
+        self, chunks: list[MinimalSource]
+    ) -> None:
         """Build a BM25 index using tokenized chunks."""
-        import Stemmer
+        from src.bm25 import BM25, Tokenizer, IndexStorage
 
-        stemmer = Stemmer.Stemmer("english")
-        tokenized_corpus = bm25s.tokenize(
-            [chunk.text for chunk in chunks],
-            stopwords="english",
-            stemmer=stemmer,
-        )
-
-        if not tokenized_corpus or not any(tokenized_corpus):
-            return IndexData(bm25=None, chunks=chunks)
-
-        retriever = bm25s.BM25()
-        retriever.index(tokenized_corpus, show_progress=False)
-
-        return IndexData(
-            bm25=retriever,
-            chunks=chunks,
-        )
+        tokenizer = Tokenizer()
+        storage = IndexStorage()
+        bm25 = BM25(tokenizer, storage)
+        bm25.build_index(chunks)
 
     def build_semantic_index(self, chunks: list[MinimalSource]) -> np.ndarray:
         """Generate dense vector embeddings for chunks."""
@@ -108,31 +97,6 @@ class Index:
                     for chunk in batch
                 ],
             )
-
-    def save_lexical_index(
-        self, index: IndexData, path: Path = INDEX_PATH
-    ) -> None:
-        """Pickle IndexData to path (protocol 4)."""
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("wb") as f:
-            pickle.dump(index, f, protocol=4)
-
-    def load_index(self, path: Path = INDEX_PATH) -> IndexData:
-        """Load IndexData from pickle.
-
-        Raises:
-            FileNotFoundError: If index file is missing.
-        """
-        path = Path(path)
-        if not path.exists():
-            raise FileNotFoundError(f"Index not found at {path}. ")
-
-        with path.open("rb") as f:
-            loaded: Any = pickle.load(f)
-            if isinstance(loaded, IndexData):
-                return loaded
-            raise ValueError(f"Invalid index object loaded from {path}")
 
     def _chunk_file(
         self, path: Path, max_chunk_size: int
@@ -182,9 +146,8 @@ class Index:
 
         self._save_manifest_file()
 
-        lexical_index = self.build_lexical_index(chunks)
-        self.save_lexical_index(lexical_index)
-
+        self.build_lexical_index_and_save(chunks)
+        
         # semantic_index = self.build_semantic_index(new_chunk)
         # self.save_semantic_index(semantic_index, new_chunk)
 

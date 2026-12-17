@@ -6,8 +6,8 @@ import math
 
 class BM25:
     def __init__(self, tokenizer, storage):
-        self.tokenizer = tokenizer
-        self.storage = storage
+        self.tokenizer: Tokenizer = tokenizer
+        self.storage: IndexStorage = storage
         self.k1 = k1
         self.b = b
 
@@ -50,21 +50,84 @@ class BM25:
         return idf * ((tf * (self.k1 + 1)) / (tf + self.k1 * normalization))
 
     # Indexing
-    def build_index(self, documents):
-        pass
 
-    # Retrieval
+
+    def build_index(self, documents):
+        tokenized_docs = [self.tokenizer.tokenize(doc.text) for doc in documents]
+
+        num_docs = len(documents)
+
+        avgdl = self._calculate_avgdl(tokenized_docs)
+        df_values = self._calculate_df(tokenized_docs)
+
+        tf_collection = {}
+        for doc, tokens in zip(documents, tokenized_docs):
+            doc_id = str(doc.id)
+            tf_collection[doc_id] = self._calculate_tf(tokens)
+
+        inverted_index = {}
+        documents_by_id = {}
+
+        for doc in documents:
+            doc_id = str(doc.id)
+            doc_length = len(tf_collection[doc_id])
+            documents_by_id[doc_id] = doc
+
+            tf_values = tf_collection[doc_id]
+            normalization = self._calculate_normalization(doc_length, avgdl)
+
+            for term, tf in tf_values.items():
+                df = df_values[term]
+                idf = self._calculate_idf(df, num_docs)
+
+                contribution = self._calculate_contribution(tf, idf, normalization)
+
+                if term not in inverted_index:
+                    inverted_index[term] = {}
+
+                inverted_index[term][doc_id] = contribution
+
+        self.storage.save_inverted_index(inverted_index)
+        self.storage.save_documents(documents_by_id)
+
     def load_index(self):
-        pass
+        self.documents = self.storage.load_documents()
+        self.invert_index = self.storage.load_inverted_index()
 
     def _accumulate_scores(self, query_tokens):
-        pass
+        docs_ids = {}
+
+        for token in query_tokens:
+            docs = self.inverted_index.get(token, {})
+
+            for doc_id, value in docs.items():
+                if doc_id not in docs_ids:
+                    docs_ids[doc_id] = value
+                else:
+                    docs_ids[doc_id] += value
+
+        return docs_ids
 
     def search(self, query, top_k=10):
-        pass
+        if top_k <= 0:
+            return []
 
-    def search_with_scores(self, query, top_k=10):
-        pass
+        query_tokens = self.tokenizer.tokenize(query)
+
+        docs_ids = self._accumulate_scores(query_tokens)
+
+        docs_sorted = sorted(
+            docs_ids.items(), key=lambda item: item[1], reverse=True
+        )
+        chunks = []
+        for id, v in docs_sorted:
+            text = self.documents[id].text
+            chunks.append(text)
+
+        return chunk
+
+    # def search_with_scores(self, query, top_k=10):
+    #     pass
 
 
 if __name__ == "__main__":
