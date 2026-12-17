@@ -44,16 +44,19 @@ class BM25:
         return math.log(((num_docs - df + 0.5) / (df + 0.5)) + 1)
 
     def _calculate_normalization(self, doc_length, avgdl):
-        return 1 - b + b * (doc_length / avgdl)
+        if avgdl == 0:
+            return 1.0
+        return 1 - self.b + self.b * (doc_length / avgdl)
 
     def _calculate_contribution(self, tf, idf, normalization):
         return idf * ((tf * (self.k1 + 1)) / (tf + self.k1 * normalization))
 
     # Indexing
 
-
     def build_index(self, documents):
-        tokenized_docs = [self.tokenizer.tokenize(doc.text) for doc in documents]
+        tokenized_docs = [
+            self.tokenizer.tokenize(doc.text) for doc in documents
+        ]
 
         num_docs = len(documents)
 
@@ -70,8 +73,8 @@ class BM25:
 
         for doc in documents:
             doc_id = str(doc.id)
-            doc_length = len(tf_collection[doc_id])
-            documents_by_id[doc_id] = doc
+            doc_length = len(self.tokenizer.tokenize(doc.text))
+            documents_by_id[doc_id] = doc.model_dump(mode="json")
 
             tf_values = tf_collection[doc_id]
             normalization = self._calculate_normalization(doc_length, avgdl)
@@ -80,7 +83,9 @@ class BM25:
                 df = df_values[term]
                 idf = self._calculate_idf(df, num_docs)
 
-                contribution = self._calculate_contribution(tf, idf, normalization)
+                contribution = self._calculate_contribution(
+                    tf, idf, normalization
+                )
 
                 if term not in inverted_index:
                     inverted_index[term] = {}
@@ -98,7 +103,7 @@ class BM25:
         docs_ids = {}
 
         for token in query_tokens:
-            docs = self.inverted_index.get(token, {})
+            docs = self.invert_index.get(token, {})
 
             for doc_id, value in docs.items():
                 if doc_id not in docs_ids:
@@ -119,12 +124,14 @@ class BM25:
         docs_sorted = sorted(
             docs_ids.items(), key=lambda item: item[1], reverse=True
         )
-        chunks = []
-        for id, v in docs_sorted:
-            text = self.documents[id].text
-            chunks.append(text)
-
-        return chunk
+        return [
+            {
+                "id": str(id),
+                "score": float(score),
+                "chunk": self.documents[id],
+            }
+            for id, score in docs_sorted[:top_k]
+        ]
 
     # def search_with_scores(self, query, top_k=10):
     #     pass

@@ -49,21 +49,21 @@ class CLI:
             query: Question or keywords to search.
             k: Number of source locations to retrieve.
         """
-        try:
-            if not query or not query.strip() or k <= 0:
-                return
+        # try:
+        if not query or not query.strip() or k <= 0:
+            return
 
-            searcher = Searcher(k=k)
-            results = searcher.get_resources(query)
+        searcher = Searcher(k=k)
+        results = searcher.get_resources(query)
 
-            for chunk in results:
-                span = (
-                    f"[{chunk.first_character_index}:"
-                    f"{chunk.last_character_index}]"
-                )
-                print(f"{chunk.file_path} {span}")
-        except Exception as e:
-            print(f"Error during search: {e}", file=sys.stderr)
+        for chunk in results:
+            span = (
+                f"[{chunk.first_character_index}:"
+                f"{chunk.last_character_index}]"
+            )
+            print(f"{chunk.file_path} {span}")
+        # except Exception as e:
+        #     print(f"Error during search: {e}", file=sys.stderr)
 
     def search_dataset(
         self,

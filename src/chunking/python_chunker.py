@@ -91,23 +91,3 @@ def chunk_python_file(path, max_chunk_size):
     chunks = recursive_chunking(data, max_chunk_size, separators_python)
     chunks = merge_chunks(chunks, max_chunk_size)
     return add_meta_data(chunks, file_path)
-
-
-if __name__ == "__main__":
-
-    def printer(chunks):
-        for i, chunk in enumerate(chunks):
-            print(f"\n--- Chunk {i + 1} ({len(chunk.text)} chars) ---")
-            print(chunk.first_character_index)
-            print(chunk.last_character_index)
-            print(chunk.text)
-
-    test_path = Path("src/evaluator.py")
-
-    data = test_path.read_text(encoding="utf-8")
-    chunks = chunk_python_file
-
-    print("Original text preserved:", "".join(chunks) == data)
-    data = add_meta_data(chunks, test_path)
-    printer(data)
-    printer(chunks)

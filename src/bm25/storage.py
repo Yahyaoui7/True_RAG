@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 from src.config import DOCUMENTS_PATH, INVERTED_INDEXED_PATH
+from src.models import MinimalSource
 
 
 class IndexStorage:
@@ -17,12 +18,16 @@ class IndexStorage:
             json.dump(inverted_index, file, indent=4)
 
     def load_documents(self):
-        with open(DOCUMENTS_PATH, "w") as file:
+        with open(DOCUMENTS_PATH, "r", encoding="utf-8") as file:
             documents = json.load(file)
-        return documents
+
+        return {
+            doc_id: MinimalSource.model_validate(chunk)
+            for doc_id, chunk in documents.items()
+        }
 
     def load_inverted_index(self):
-        with open(INVERTED_INDEXED_PATH, "w") as file:
+        with open(INVERTED_INDEXED_PATH, "r", encoding="utf-8") as file:
             inverted_index = json.load(file)
         return inverted_index
 

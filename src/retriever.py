@@ -20,44 +20,22 @@ from src.models import (
 class Searcher:
     """Hybrid lexical and semantic search engine."""
 
-    def __init__(self, index_path: Path = INDEX_PATH, k: int = 10) -> None:
+    def __init__(self, k: int = 10) -> None:
         """Initialize indices and embedding models."""
         self.k = k
         self.index = Index()
         self.MiniLM_model = self.index.model
-        self.index_lexical_data = self.index.load_index(index_path)
 
     def lexical_searcha(self, query: str) -> list[dict[str, Any]]:
         """Retrieve candidates using BM25 lexical search."""
-        import Stemmer
 
-        stemmer = Stemmer.Stemmer("english")
-        tokens = tokens = bm25s.tokenize(
-            [query], stopwords="english", stemmer=stemmer
-        )
-        # tokens = tokenize_code_and_text(query)
-        if not tokens:
-            return []
-        if (
-            self.index_lexical_data.bm25 is None
-            or not self.index_lexical_data.chunks
-        ):
-            return []
+        from src.bm25 import BM25, Tokenizer, IndexStorage
 
-        result, scores = self.index_lexical_data.bm25.retrieve(
-            tokens, k=self.k
-        )
-        ranked_indices = result[0].tolist()
-        score_indices = scores[0].tolist()
-
-        return [
-            {
-                "id": str(self.index_lexical_data.chunks[i].id),
-                "score": float(score),
-                "chunk": self.index_lexical_data.chunks[i],
-            }
-            for i, score in zip(ranked_indices, score_indices)
-        ]
+        tokenizer = Tokenizer()
+        storage = IndexStorage()
+        bm25 = BM25(tokenizer, storage)
+        bm25.load_index()
+        return bm25.search(query, self.k)
 
     def semantic_search(
         self, query: str, path: Path = PROCESSED_DIR
