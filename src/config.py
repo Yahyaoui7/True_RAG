@@ -16,13 +16,13 @@ DATASET_DIR: str = "data/datasets/public/"
 
 
 SEARCH_DATASET_PATH: str = (
-    DATASET_DIR + "UnansweredQuestions/dataset_code_public.json"
+    DATASET_DIR + "UnansweredQuestions/dataset_docs_public.json"
 )
 SEARCH_SAVE_DIRECTORY: str = "data/output/search_results/"
 
 
 ANSWERED_DATASET_PATH: str = (
-    DATASET_DIR + "AnsweredQuestions/dataset_code_public.json"
+    DATASET_DIR + "AnsweredQuestions/dataset_docs_public.json"
 )
 
 ANSWER_SAVE_DIRECTORY: str = "data/output/search_results_and_answer/"

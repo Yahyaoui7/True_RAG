@@ -55,34 +55,32 @@ class BM25:
 
     def build_index(self, documents):
         tokenized_docs = [
-            self.tokenizer.tokenize(doc.text) for doc in documents
+            self.tokenizer.tokenize(f"{doc.file_path} {doc.text}")
+            for doc in documents
         ]
 
         num_docs = len(documents)
 
         avgdl = self._calculate_avgdl(tokenized_docs)
         df_values = self._calculate_df(tokenized_docs)
-
-        tf_collection = {}
-        for doc, tokens in zip(documents, tokenized_docs):
-            doc_id = str(doc.id)
-            tf_collection[doc_id] = self._calculate_tf(tokens)
+        idf_values = {
+            term: self._calculate_idf(df, num_docs)
+            for term, df in df_values.items()
+        }
 
         inverted_index = {}
         documents_by_id = {}
 
-        for doc in documents:
+        for doc, tokens in zip(documents, tokenized_docs):
             doc_id = str(doc.id)
-            doc_length = len(self.tokenizer.tokenize(doc.text))
+            doc_length = len(tokens)
             documents_by_id[doc_id] = doc.model_dump(mode="json")
 
-            tf_values = tf_collection[doc_id]
+            tf_values = self._calculate_tf(tokens)
             normalization = self._calculate_normalization(doc_length, avgdl)
 
             for term, tf in tf_values.items():
-                df = df_values[term]
-                idf = self._calculate_idf(df, num_docs)
-
+                idf = idf_values[term]
                 contribution = self._calculate_contribution(
                     tf, idf, normalization
                 )

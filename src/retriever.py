@@ -25,17 +25,20 @@ class Searcher:
         self.k = k
         self.index = Index()
         self.MiniLM_model = self.index.model
+        self._bm25: Any = None
 
     def lexical_searcha(self, query: str) -> list[dict[str, Any]]:
         """Retrieve candidates using BM25 lexical search."""
+        if self._bm25 is None:
+            from src.bm25 import BM25, Tokenizer, IndexStorage
 
-        from src.bm25 import BM25, Tokenizer, IndexStorage
+            tokenizer = Tokenizer()
+            storage = IndexStorage()
+            bm25 = BM25(tokenizer, storage)
+            bm25.load_index()
+            self._bm25 = bm25
 
-        tokenizer = Tokenizer()
-        storage = IndexStorage()
-        bm25 = BM25(tokenizer, storage)
-        bm25.load_index()
-        return bm25.search(query, self.k)
+        return self._bm25.search(query, self.k)
 
     def semantic_search(
         self, query: str, path: Path = PROCESSED_DIR
