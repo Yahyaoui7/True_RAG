@@ -1,19 +1,24 @@
+from typing import Any
+import math
+
 from src.bm25.storage import IndexStorage
 from src.bm25.tokenizer import Tokenizer
 from src.config import k1, b
-import math
+from src.models import MinimalSource
 
 
 class BM25:
-    def __init__(self, tokenizer, storage):
+    def __init__(self, tokenizer: Tokenizer, storage: IndexStorage) -> None:
         self.tokenizer: Tokenizer = tokenizer
         self.storage: IndexStorage = storage
         self.k1 = k1
         self.b = b
+        self.documents: dict[str, MinimalSource] = {}
+        self.invert_index: dict[str, dict[str, float]] = {}
 
     # Statistics
-    def _calculate_tf(self, tokens):
-        tf_value = {}
+    def _calculate_tf(self, tokens: list[str]) -> dict[str, int]:
+        tf_value: dict[str, int] = {}
         for token in tokens:
             if token not in tf_value:
                 tf_value[token] = 1
@@ -21,8 +26,10 @@ class BM25:
                 tf_value[token] += 1
         return tf_value
 
-    def _calculate_df(self, tokenized_docs):
-        df_value = {}
+    def _calculate_df(
+        self, tokenized_docs: list[list[str]]
+    ) -> dict[str, int]:
+        df_value: dict[str, int] = {}
         for doc in tokenized_docs:
             for token in set(doc):
                 if token not in df_value:
@@ -31,29 +38,31 @@ class BM25:
                     df_value[token] += 1
         return df_value
 
-    def _calculate_avgdl(self, documents):
+    def _calculate_avgdl(self, documents: list[list[str]]) -> float:
         if len(documents) == 0:
-            return 0
+            return 0.0
         lenghts = 0
         for doc in documents:
             lenghts += len(doc)
         return lenghts / len(documents)
 
     # BM25 scoring
-    def _calculate_idf(self, df, num_docs):
+    def _calculate_idf(self, df: int, num_docs: int) -> float:
         return math.log(((num_docs - df + 0.5) / (df + 0.5)) + 1)
 
-    def _calculate_normalization(self, doc_length, avgdl):
+    def _calculate_normalization(self, doc_length: int, avgdl: float) -> float:
         if avgdl == 0:
             return 1.0
         return 1 - self.b + self.b * (doc_length / avgdl)
 
-    def _calculate_contribution(self, tf, idf, normalization):
+    def _calculate_contribution(
+        self, tf: int, idf: float, normalization: float
+    ) -> float:
         return idf * ((tf * (self.k1 + 1)) / (tf + self.k1 * normalization))
 
     # Indexing
 
-    def build_index(self, documents):
+    def build_index(self, documents: list[MinimalSource]) -> None:
         tokenized_docs = [
             self.tokenizer.tokenize(f"{doc.file_path} {doc.text}")
             for doc in documents
@@ -68,8 +77,8 @@ class BM25:
             for term, df in df_values.items()
         }
 
-        inverted_index = {}
-        documents_by_id = {}
+        inverted_index: dict[str, dict[str, float]] = {}
+        documents_by_id: dict[str, dict[str, Any]] = {}
 
         for doc, tokens in zip(documents, tokenized_docs):
             doc_id = str(doc.id)
@@ -93,12 +102,12 @@ class BM25:
         self.storage.save_inverted_index(inverted_index)
         self.storage.save_documents(documents_by_id)
 
-    def load_index(self):
+    def load_index(self) -> None:
         self.documents = self.storage.load_documents()
         self.invert_index = self.storage.load_inverted_index()
 
-    def _accumulate_scores(self, query_tokens):
-        docs_ids = {}
+    def _accumulate_scores(self, query_tokens: list[str]) -> dict[str, float]:
+        docs_ids: dict[str, float] = {}
 
         for token in query_tokens:
             docs = self.invert_index.get(token, {})
@@ -111,7 +120,7 @@ class BM25:
 
         return docs_ids
 
-    def search(self, query, top_k=10):
+    def search(self, query: str, top_k: int = 10) -> list[dict[str, Any]]:
         if top_k <= 0:
             return []
 
@@ -136,18 +145,7 @@ class BM25:
 
 
 if __name__ == "__main__":
-    from pydantic import BaseModel, Field
-    import json
-    from pathlib import Path
-    from uuid import uuid4, UUID
-    from src.bm25.storage import IndexStorage
-
-    class MinimalSource(BaseModel):
-        id: UUID | str = Field(default_factory=uuid4)
-        text: str = Field(default="")
-        file_path: str
-        first_character_index: int
-        last_character_index: int
+    from uuid import uuid4
 
     chunks = [
         MinimalSource(
@@ -165,11 +163,11 @@ if __name__ == "__main__":
             last_character_index=38,
         ),
     ]
-    tokenizer = Tokenizer(chunks)
+    tokenizer = Tokenizer()
     storage = IndexStorage()
     bm = BM25(tokenizer, storage)
 
-    token_chunks = tokenizer.tokenize_documents()
+    token_chunks = [tokenizer.tokenize(c.text) for c in chunks]
     print(bm._calculate_df(token_chunks))
     print("\n\n")
     for chunk in token_chunks:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import pickle
 import chromadb
 import sys
 from dataclasses import dataclass
@@ -81,8 +80,8 @@ class Index:
         batch_size = 5000
 
         for i in range(0, len(chunks), batch_size):
-            batch = chunks[i : i + batch_size]
-            batch_vectors = vectors[i : i + batch_size].tolist()
+            batch = chunks[i:i + batch_size]
+            batch_vectors = vectors[i:i + batch_size].tolist()
 
             self.collection.upsert(
                 ids=[str(chunk.id) for chunk in batch],
@@ -147,7 +146,7 @@ class Index:
         self._save_manifest_file()
 
         self.build_lexical_index_and_save(chunks)
-        
+
         # semantic_index = self.build_semantic_index(new_chunk)
         # self.save_semantic_index(semantic_index, new_chunk)
 

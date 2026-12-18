@@ -1,12 +1,12 @@
 import re
 from pathlib import Path
-from pydantic import BaseModel, Field
-from uuid import UUID, uuid4
 
 from ..models import MinimalSource
 
 
-def recursive_chunking(data: str, max_chunk_size: int, sep, i=0):
+def recursive_chunking(
+    data: str, max_chunk_size: int, sep: list[str], i: int = 0
+) -> list[str]:
     if max_chunk_size <= 0:
         raise ValueError("max_chunk_size must be positive")
 
@@ -14,7 +14,7 @@ def recursive_chunking(data: str, max_chunk_size: int, sep, i=0):
         return [data] if data else []
     if i >= len(sep):
         return [
-            data[start : start + max_chunk_size]
+            data[start:start + max_chunk_size]
             for start in range(0, len(data), max_chunk_size)
         ]
 
@@ -35,7 +35,7 @@ def recursive_chunking(data: str, max_chunk_size: int, sep, i=0):
     return chunks
 
 
-def merge_chunks(content, max_size):
+def merge_chunks(content: list[str], max_size: int) -> list[str]:
     if not content:
         return []
 
@@ -57,11 +57,13 @@ def merge_chunks(content, max_size):
     return final_content
 
 
-def add_meta_data(chunks, file_path):
+def add_meta_data(
+    chunks: list[str], file_path: Path | str
+) -> list[MinimalSource]:
     all_chunks = []
     start = 0
     for chunk in chunks:
-        end = start + len(chunk)
+        end = start + len(chunk) - 1
         all_chunks.append(
             MinimalSource(
                 text=chunk,
@@ -70,11 +72,13 @@ def add_meta_data(chunks, file_path):
                 last_character_index=end,
             )
         )
-        start = end
+        start = end + 1
     return all_chunks
 
 
-def chunk_python_file(path, max_chunk_size):
+def chunk_python_file(
+    path: Path | str, max_chunk_size: int
+) -> list[MinimalSource]:
 
     file_path = Path(path)
     if not file_path.exists():

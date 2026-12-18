@@ -28,7 +28,7 @@ def chunk_markdown(
                 text=data[start:end],
                 file_path=path_str,
                 first_character_index=start,
-                last_character_index=end,
+                last_character_index=end - 1,
             )
         )
 

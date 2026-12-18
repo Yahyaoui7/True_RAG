@@ -21,9 +21,9 @@ class Prompt:
         except OSError:
             return ""
 
-        return content[
-            chunk.first_character_index : chunk.last_character_index
-        ]
+        start = chunk.first_character_index
+        end = chunk.last_character_index
+        return content[start:end]
 
     def truncate_contexts(self, contexts: list[str], budget: int) -> list[str]:
         """Truncate context snippets so total characters stay within budget."""

@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
-import bm25s
+from typing import TYPE_CHECKING, Any
 from tqdm import tqdm
 
-from src.config import INDEX_PATH, PROCESSED_DIR
+from src.config import PROCESSED_DIR
 from src.indexer import Index
 from src.models import (
     MinimalSource,
@@ -13,6 +12,9 @@ from src.models import (
     StudentSearchResults,
     UnansweredQuestion,
 )
+
+if TYPE_CHECKING:
+    from src.bm25 import BM25
 
 # from src.chunking.util import tokenize_code_and_text
 
@@ -25,7 +27,7 @@ class Searcher:
         self.k = k
         self.index = Index()
         self.MiniLM_model = self.index.model
-        self._bm25: Any = None
+        self._bm25: BM25 | None = None
 
     def lexical_searcha(self, query: str) -> list[dict[str, Any]]:
         """Retrieve candidates using BM25 lexical search."""
