@@ -1,271 +1,281 @@
-# 🏗️ RAG System Architecture Documentation
+# Project Architecture
 
-> **Project**: `rag-against-the-machine` — Retrieval-Augmented Generation for the **vLLM codebase**
-
----
-
-## 1. Project Directory Structure
-
-```
-RAG/
-├── src/                          # Core source code
-│   ├── __init__.py               # Package marker
-│   ├── __main__.py               # CLI entry point (Python Fire)
-│   ├── config.py                 # Global constants & file paths
-│   ├── models.py                 # Pydantic data schemas
-│   ├── scanner.py                # File discovery (raw corpus scanner)
-│   ├── indexer.py                # Dual index builder (BM25 + ChromaDB)
-│   ├── retriever.py              # Hybrid retrieval engine (WSF / RRF)
-│   ├── prompts.py                # Prompt construction & context budget
-│   ├── generate.py               # LLM answer generation (Qwen3-0.6B)
-│   ├── evaluator.py              # Recall@k evaluation engine
-│   ├── caching.py                # JSON-based query/answer cache
-│   ├── server.py                 # FastAPI HTTP REST API
-│   └── chunking/                 # Text splitting sub-package
-│       ├── __init__.py           # Exports all chunkers
-│       ├── base.py               # Invariant validator
-│       ├── python_chunker.py     # Python AST / syntax splitter
-│       ├── markdown_chunker.py   # Markdown header splitter
-│       └── text_chunker.py       # Generic text splitter
-├── data/
-│   ├── raw/vllm-0.10.1/          # Target raw codebase (.py, .md, .txt)
-│   ├── processed/                # Built indices (BM25 pkl, ChromaDB, manifest)
-│   ├── datasets/                 # Evaluation datasets (Answered / Unanswered)
-│   ├── cache/                    # query_cache.json
-│   └── output/                   # Search results & answered JSONs
-├── evaluations/                  # Historical evaluation logs
-├── pyproject.toml                # Dependencies & tool configurations
-├── Makefile                      # Automated workflow targets
-└── README.md                     # Project overview & benchmark scores
-```
+This project is a **Retrieval-Augmented Generation (RAG)** system built for querying the `vllm-0.10.1` codebase and documentation. It supports **corpus indexing**, **lexical (BM25) and semantic (ChromaDB) retrieval**, **local LLM answer generation** (`Qwen/Qwen3-0.6B`), **query caching**, **Recall@k evaluation**, a **CLI** (`python-fire`), and a **FastAPI HTTP server**.
 
 ---
 
-## 2. High-Level Architecture Diagram
+## 1. High-Level System Architecture
+
+The system is organized into four main stages: **Entry Points**, **Indexing**, **Retrieval & Generation**, and **Evaluation**.
 
 ```mermaid
-flowchart TD
-    subgraph Ingestion["1. Ingestion & Indexing Pipeline"]
-        RAW["📁 Raw Codebase (data/raw/)"] --> SCAN["🔍 scanner.py\nscan_files()"]
-        SCAN --> ROUTE{"File Router"}
-        ROUTE -->|".py"| CHK_PY["✂️ python_chunker.py"]
-        ROUTE -->|".md"| CHK_MD["✂️ markdown_chunker.py"]
-        ROUTE -->|".txt"| CHK_TXT["✂️ text_chunker.py"]
-        CHK_PY & CHK_MD & CHK_TXT --> MAN["📋 manifest.json\n(mtime & SHA-256 hash)"]
-        MAN --> IDX["📊 indexer.py (Index)"]
-        IDX --> BM25["💾 BM25 Index\n(lexical_index.pkl)"]
-        IDX --> CHROMA["💾 ChromaDB Vector Store\n(all-MiniLM-L6-v2)"]
+flowchart TB
+    subgraph Entry["Entry Points"]
+        CLI["CLI (src/__main__.py)"]
+        API["FastAPI Server (src/server.py)"]
     end
 
-    subgraph Retrieval["2. Hybrid Retrieval Pipeline"]
-        UQ["❓ User Question"] --> SRCH["🔎 retriever.py (Searcher)"]
-        BM25 -->|Candidates: 3×k| SRCH
-        CHROMA -->|Candidates: 3×k| SRCH
-        SRCH --> WSF["⚖️ Weighted Score Fusion (WSF)\nLexical: 0.8 | Semantic: 0.2"]
-        WSF --> TOPK["📦 Top-K MinimalSource Spans"]
+    subgraph Indexing["1. Indexing Pipeline"]
+        RAW["Raw Corpus (data/raw/vllm-0.10.1)"]
+        SCAN["scan_files (src/scanner.py)"]
+        IDX["Index (src/indexer.py)"]
+        CHUNK["Chunkers (python_chunker / markdown_chunker)"]
+        BM25_BUILD["BM25.build_index (src/bm25/bm25.py)"]
+        STORE["IndexStorage (src/bm25/storage.py)"]
     end
 
-    subgraph Generation["3. Augmentation & Generation Pipeline"]
-        TOPK --> PRMPT["🧱 prompts.py (Prompt)\nBudget <= 6000 chars"]
-        UQ --> PRMPT
-        PRMPT --> GEN["🤖 generate.py (Generate)\nQwen3-0.6B LLM"]
-        CACHE["💾 caching.py\n(query_cache.json)"] -.->|Cache Check| GEN
-        GEN --> ANS["✅ Final Answer JSON"]
+    subgraph Storage["Persisted Artifacts (data/)"]
+        MANIFEST["manifest.json"]
+        DOCS["documents.json"]
+        INV["inverted_index.json"]
+        CACHE_FILE["query_cache.json"]
     end
 
-    style Ingestion fill:#e3f2fd,stroke:#1565c0
-    style Retrieval fill:#fff3e0,stroke:#e65100
-    style Generation fill:#e8f5e9,stroke:#2e7d32
+    subgraph RetrievalGen["2. Search & Answer Pipeline"]
+        CACHE["Caching (src/caching.py)"]
+        SEARCH["Searcher (src/retriever.py)"]
+        BM25_SEARCH["BM25.search (src/bm25/bm25.py)"]
+        PROMPT["Prompt (src/prompts.py)"]
+        GEN["Generate (src/generate.py)"]
+    end
+
+    subgraph Eval["3. Evaluation Pipeline"]
+        EVAL["Evaluator (src/evaluator.py)"]
+        METRICS["Recall@1, 3, 5, 10"]
+    end
+
+    CLI -->|index| IDX
+    RAW --> SCAN --> IDX
+    IDX --> CHUNK --> IDX
+    IDX --> MANIFEST
+    IDX --> BM25_BUILD --> STORE
+    STORE --> DOCS
+    STORE --> INV
+
+    CLI -->|search / answer| SEARCH
+    API -->|"/search, /answer"| SEARCH
+    API -->|"/answer"| CACHE
+    CLI -->|answer| CACHE
+    CACHE <--> CACHE_FILE
+
+    SEARCH --> BM25_SEARCH
+    BM25_SEARCH --> STORE
+    SEARCH --> PROMPT --> GEN
+    GEN --> CACHE
+
+    CLI -->|evaluate| EVAL --> METRICS
 ```
 
 ---
 
-## 3. Detailed File-by-File Breakdown
+## 2. Module Breakdown
 
-### 3.1 [`src/config.py`](src/config.py)
-Central configuration holding all system constants:
-- **Paths**: `RAW_DIR`, `PROCESSED_DIR`, `INDEX_PATH`, `FILE_METADATA`, `CACHE_PATH`, `DATASET_DIR`.
-- **Search & Chunk Defaults**: `TOP_K = 10`, `MAX_CHUNK_SIZE = 2000`.
-- **LLM Settings**: `QWEN_MODEL_ID = "Qwen/Qwen3-0.6B"`, `QWEN_MAX_NEW_TOKENS = 300`, `QWEN_TEMPERATURE = 0.0`.
+| Module | Purpose |
+| :--- | :--- |
+| [src/\_\_main\_\_.py](file:///home/nyahyaou/Desktop/re_RAG/src/__main__.py) | `CLI` class exposed via `fire.Fire(CLI)` with commands: `index`, `search`, `search_dataset`, `answer`, `answer_dataset`, `evaluate`, `serve`. |
+| [src/server.py](file:///home/nyahyaou/Desktop/re_RAG/src/server.py) | FastAPI application exposing `GET /search` and `GET /answer`. |
+| [src/config.py](file:///home/nyahyaou/Desktop/re_RAG/src/config.py) | Central paths (`RAW_DIR`, `PROCESSED_DIR`, `CACHE_PATH`), BM25 constants (`k1`, `b`, `STOP_WORDS`), and Qwen model settings. |
+| [src/models.py](file:///home/nyahyaou/Desktop/re_RAG/src/models.py) | Pydantic schemas: `MinimalSource`, `UnansweredQuestion`, `AnsweredQuestion`, `RagDataset`, `MinimalSearchResults`, `MinimalAnswer`, `StudentSearchResults`, `StudentSearchResultsAndAnswer`. |
+| [src/scanner.py](file:///home/nyahyaou/Desktop/re_RAG/src/scanner.py) | `scan_files()` recursively discovers `.py`, `.md`, and `.txt` files under `RAW_DIR`. |
+| [src/chunking/](file:///home/nyahyaou/Desktop/re_RAG/src/chunking/__init__.py) | `chunk_python_file()` and `chunk_markdown_file()` split files into `MinimalSource` chunks with character offsets (`first_character_index`, `last_character_index`). |
+| [src/indexer.py](file:///home/nyahyaou/Desktop/re_RAG/src/indexer.py) | `Index` manages incremental file hashing/mtime tracking (`manifest.json`), chunking, BM25 index building, and ChromaDB vector storage. |
+| [src/bm25/tokenizer.py](file:///home/nyahyaou/Desktop/re_RAG/src/bm25/tokenizer.py) | `Tokenizer` splits identifiers (`snake_case` and `CamelCase`), lowercases tokens, and removes `STOP_WORDS`. |
+| [src/bm25/bm25.py](file:///home/nyahyaou/Desktop/re_RAG/src/bm25/bm25.py) | Custom `BM25` implementation computing TF, DF, IDF, length normalization, and top-k document scoring. |
+| [src/bm25/storage.py](file:///home/nyahyaou/Desktop/re_RAG/src/bm25/storage.py) | `IndexStorage` saves and loads `documents.json` and `inverted_index.json`. |
+| [src/retriever.py](file:///home/nyahyaou/Desktop/re_RAG/src/retriever.py) | `Searcher` runs lexical BM25 search (and supports ChromaDB semantic search + RRF/WSF hybrid fusion). |
+| [src/prompts.py](file:///home/nyahyaou/Desktop/re_RAG/src/prompts.py) | `Prompt` loads missing chunk text from disk if needed, truncates context to `MAX_CONTEXT_CHARS` (6000), and formats the prompt. |
+| [src/generate.py](file:///home/nyahyaou/Desktop/re_RAG/src/generate.py) | `Generate` loads `Qwen/Qwen3-0.6B` via `transformers` and generates grounded answers for single queries or full datasets. |
+| [src/caching.py](file:///home/nyahyaou/Desktop/re_RAG/src/caching.py) | `Caching` normalizes queries (case/whitespace + `top_k`) and persists responses to `query_cache.json`. |
+| [src/evaluator.py](file:///home/nyahyaou/Desktop/re_RAG/src/evaluator.py) | `Evaluator` computes `Recall@1`, `Recall@3`, `Recall@5`, and `Recall@10` using character-span IoU (`>= 0.05`). |
 
 ---
 
-### 3.2 [`src/models.py`](src/models.py)
-Pydantic schemas ensuring end-to-end data validation:
+## 3. Class & Method Relationships
 
 ```mermaid
 classDiagram
-    class MinimalSource {
-        +UUID|str id
-        +str text
-        +str file_path
-        +int first_character_index
-        +int last_character_index
+    class CLI {
+        +index(max_chunk_size)
+        +search(query, k)
+        +search_dataset(dataset_path, save_directory, k)
+        +answer(query, k)
+        +answer_dataset(student_search_results_path, save_directory)
+        +evaluate(student_search_results_path, dataset_path)
+        +serve(host, port)
     }
 
-    class UnansweredQuestion {
-        +str question_id
-        +str question
+    class Index {
+        +model: SentenceTransformer
+        +collection: Collection
+        +manifest: dict
+        +build_and_save_from_raw(max_chunk_size)
+        +build_lexical_index_and_save(chunks)
+        +build_semantic_index(chunks)
+        +save_semantic_index(vectors, chunks)
+        +is_file_dirty(file_path)
+        +remove_removed_files(all_files_path)
+        -_chunk_file(path, max_chunk_size)
     }
 
-    class AnsweredQuestion {
-        +str question_id
-        +str question
-        +List~MinimalSource~ sources
-        +str answer
+    class BM25 {
+        +tokenizer: Tokenizer
+        +storage: IndexStorage
+        +documents: dict
+        +invert_index: dict
+        +build_index(documents)
+        +load_index()
+        +search(query, top_k)
+        -_calculate_tf(tokens)
+        -_calculate_df(tokenized_docs)
+        -_calculate_idf(df, num_docs)
+        -_accumulate_scores(query_tokens)
     }
 
-    class MinimalSearchResults {
-        +str question_id
-        +str question
-        +List~MinimalSource~ retrieved_sources
+    class Tokenizer {
+        +tokenize(text) list~str~
+        +remove_stop_words(tokens) list~str~
+        +tokenize_chunks(text) list~str~
     }
 
-    class MinimalAnswer {
-        +str question_id
-        +str question
-        +List~MinimalSource~ retrieved_sources
-        +str answer
+    class IndexStorage {
+        +save_documents(documents)
+        +save_inverted_index(inverted_index)
+        +load_documents() dict
+        +load_inverted_index() dict
     }
 
-    class StudentSearchResults {
-        +List~MinimalSearchResults~ search_results
-        +int k
+    class Searcher {
+        +k: int
+        +index: Index
+        +lexical_searcha(query) list~dict~
+        +semantic_search(query) list~dict~
+        +get_resources(query) list~MinimalSource~
+        +format_as_student_results(questions) StudentSearchResults
+        +rrf_hybrid_retrieval(lexical, semantic)
+        +wsf_hybrid_reriever(lexical, semantic)
     }
 
-    class StudentSearchResultsAndAnswer {
-        +List~MinimalAnswer~ search_results
-        +int k
+    class Prompt {
+        +load_chunk_text(chunk) str
+        +truncate_contexts(contexts, budget) list~str~
+        +build_prompt(question, contexts) str
     }
 
-    UnansweredQuestion <|-- AnsweredQuestion
-    MinimalSearchResults <|-- MinimalAnswer
-    StudentSearchResults o-- MinimalSearchResults
-    StudentSearchResultsAndAnswer o-- MinimalAnswer
-    MinimalSearchResults o-- MinimalSource
-    AnsweredQuestion o-- MinimalSource
+    class Generate {
+        +tokenizer: AutoTokenizer
+        +model: AutoModelForCausalLM
+        +generate_answer(prompt) str
+        +answer_dataset(student_result, save_result_path)
+    }
+
+    class Caching {
+        +cache_path: Path
+        +top_k: int
+        +get_answer_from_cache(query) str
+        +normalize(query) str
+        +save_query_and_answer(query, answer)
+    }
+
+    class Evaluator {
+        +student_result: dict
+        +dataset_result: dict
+        +check_is_valid(raw_source, student_source) bool
+        +check_top_k(raw_source, student_sources, k) bool
+        +get_score() dict~int, float~
+    }
+
+    CLI --> Index : builds index
+    CLI --> Searcher : retrieves sources
+    CLI --> Prompt : formats context
+    CLI --> Generate : generates answers
+    CLI --> Caching : checks/saves cache
+    CLI --> Evaluator : computes Recall@k
+
+    Index --> BM25 : builds lexical index
+    BM25 --> Tokenizer : tokenizes text & queries
+    BM25 --> IndexStorage : reads/writes JSON
+
+    Searcher --> Index : holds ChromaDB & model
+    Searcher --> BM25 : runs lexical_searcha
+
+    Generate --> Caching : caches dataset answers
+    Generate --> Prompt : builds per-question prompt
 ```
 
 ---
 
-### 3.3 [`src/scanner.py`](src/scanner.py)
-- **Function**: `scan_files(root: Path = RAW_DIR) -> dict[str, list[Path]]`
-- **Role**: Recursively traverses `root` and categorizes files into `"py"`, `"md"`, and `"txt"`, returning sorted path lists.
+## 4. Data Flow: Indexing vs. Question Answering
 
----
-
-### 3.4 [`src/chunking/`](src/chunking/)
-Enforces semantic boundaries and guarantees that character offsets match the raw disk files.
+### A. Indexing Flow (`make run` / `python -m src index`)
 
 ```mermaid
-flowchart LR
-    FILE["Source File"] --> SPLIT{"Extension"}
-    SPLIT -->|".py"| PY["chunk_python_file()\nLanguage.PYTHON split on def/class"]
-    SPLIT -->|".md"| MD["chunk_markdown_file()\nLanguage.MARKDOWN split on # headers"]
-    SPLIT -->|".txt"| TXT["chunk_text_file()\nGeneric recursive split on paragraphs"]
-    
-    PY & MD & TXT --> VALID["validate_chunk()\nChecks offsets & invariants"]
-    VALID --> CHUNK["list[MinimalSource]"]
+sequenceDiagram
+    actor User
+    participant CLI as CLI.index
+    participant Scan as scan_files
+    participant Idx as Index
+    participant Chunk as Chunker
+    participant BM25 as BM25
+    participant Store as IndexStorage
+
+    User->>CLI: python -m src index
+    CLI->>Idx: build_and_save_from_raw(max_chunk_size)
+    Idx->>Scan: scan_files(RAW_DIR)
+    Scan-->>Idx: list of .py, .md, .txt files
+    Idx->>Idx: remove_removed_files()
+    loop For each file
+        Idx->>Idx: is_file_dirty(file_path)
+        alt File is new or modified
+            Idx->>Chunk: chunk_python_file / chunk_markdown_file
+            Chunk-->>Idx: list[MinimalSource]
+            Idx->>Idx: save_metadata_file()
+        else File unchanged
+            Idx->>Idx: reuse cached chunks from manifest
+        end
+    end
+    Idx->>Idx: _save_manifest_file()
+    Idx->>BM25: build_index(chunks)
+    BM25->>Store: save_inverted_index() & save_documents()
 ```
 
-- **`validate_chunk(chunk, file_content, max_chunk_size)`**: Asserts `last - first == len(text)`, `len(text) <= 2000`, and `file_content[first:last] == text`.
-- **`chunk_python_file()`**: LangChain recursive splitter configured for Python grammar.
-- **`chunk_markdown_file()`**: Header-aware Markdown splitter.
-- **`chunk_text_file()`**: Generic paragraph and whitespace splitter.
-
----
-
-### 3.5 [`src/indexer.py`](src/indexer.py)
-Dual-indexing engine supporting incremental updates.
-
-- **Class `IndexData`**:
-  - `bm25`: Fitted BM25 instance from `bm25s`.
-  - `chunks`: List of `MinimalSource` objects.
-  - `tokenized_corpus`: Tokenized corpus cache.
-- **Class `Index`**:
-  - `__init__()`: Loads `SentenceTransformer("all-MiniLM-L6-v2")` and persistent ChromaDB collection `"semantic_index"`.
-  - `build_lexical_index(chunks)`: Builds BM25 token index using `bm25s`.
-  - `build_semantic_index(chunks)`: Encodes chunks into 384-dimensional dense vectors.
-  - `save_semantic_index(vectors, chunks)`: Upserts chunks and embeddings into ChromaDB in batches of 5000.
-  - `save_lexical_index(index)` / `load_index()`: Pickles/unpickles BM25 data to `lexical_index.pkl`.
-  - `build_and_save_from_raw()`: Orchestrates scanning, change detection, chunking, and dual-index persistence.
-  - `is_file_dirty(file_path)`: Uses modification time (`mtime`) and SHA-256 hash to skip unchanged files.
-  - `remove_modifie_file()` / `remove_removed_file()`: Cleans up ChromaDB vectors and manifest for modified or deleted files.
-
----
-
-### 3.6 [`src/retriever.py`](src/retriever.py)
-Hybrid retrieval system uniting lexical precision and semantic similarity.
+### B. Question Answering Flow (`python -m src answer` or `GET /answer`)
 
 ```mermaid
-flowchart TD
-    Q["User Query"] --> LEX["lexical_searcha()\nBM25 candidates = max(3*k, 20)"]
-    Q --> SEM["semantic_search()\nChromaDB cosine candidates = max(3*k, 20)"]
-    
-    LEX --> NORM_L["wsf_lexical()\nMin-Max Normalized × 0.8"]
-    SEM --> NORM_S["wsf_semantic()\n(1.0 - Distance) × 0.2"]
-    
-    NORM_L --> FUSE["wsf_hybrid_reriever()\nSum Scores per Chunk ID"]
-    NORM_S --> FUSE
-    
-    FUSE --> SORT["Sort Descending & Slice [:k]"]
-    SORT --> RES["Top-k MinimalSource List"]
+sequenceDiagram
+    actor User
+    participant Entry as CLI.answer / FastAPI
+    participant Cache as Caching
+    participant Search as Searcher
+    participant BM25 as BM25
+    participant Prompt as Prompt
+    participant Gen as Generate (Qwen3-0.6B)
+
+    User->>Entry: query + k
+    Entry->>Cache: get_answer_from_cache(query)
+    alt Cache Hit
+        Cache-->>Entry: cached answer
+        Entry-->>User: return answer
+    else Cache Miss
+        Entry->>Search: get_resources(query)
+        Search->>BM25: search(query, k)
+        BM25-->>Search: top-k scored chunks
+        Search-->>Entry: list[MinimalSource]
+        Entry->>Prompt: build_prompt(query, sources)
+        Prompt-->>Entry: truncated context + question
+        Entry->>Gen: generate_answer(prompt)
+        Gen-->>Entry: answer_text
+        Entry->>Cache: save_query_and_answer(query, answer_text)
+        Entry-->>User: return answer_text
+    end
 ```
 
-- **Class `Searcher`**:
-  - `lexical_searcha(query)`: BM25 score query against tokenized corpus.
-  - `semantic_search(query)`: Encodes query with `all-MiniLM-L6-v2`, searches ChromaDB collection.
-  - `wsf_hybrid_reriever(lex, sem)`: Weighted Score Fusion combining normalized BM25 (weight 0.8) and semantic similarity (weight 0.2).
-  - `rrf_hybrid_retrieval(lex, sem)`: Alternative Reciprocal Rank Fusion ($1 / (60 + \text{rank})$).
-  - `format_as_student_results(questions)`: Batch runs queries across question lists.
-
 ---
 
-### 3.7 [`src/prompts.py`](src/prompts.py)
-- **Class `Prompt`**:
-  - `load_chunk_text(chunk)`: Slices raw file on disk if text isn't in memory.
-  - `truncate_contexts(contexts, budget=6000)`: Caps total context characters to stay within prompt token budget.
-  - `build_prompt(question, contexts)`: Formats context snippets and user question into the final LLM prompt.
+## 5. Core Data Models (`src/models.py`)
 
----
+Every retrieval and evaluation step passes around Pydantic models anchored on `MinimalSource`:
 
-### 3.8 [`src/generate.py`](src/generate.py)
-- **Class `Generate`**:
-  - `__init__()`: Loads `Qwen/Qwen3-0.6B` and tokenizer with `device_map="auto"`.
-  - `generate_answer(prompt)`: Formats chat template, disables sampling (`do_sample=False`), generates up to 300 tokens.
-  - `answer_dataset(student_result, save_result_path)`: Batch answers search results while checking the query cache.
-
----
-
-### 3.9 [`src/caching.py`](src/caching.py)
-- **Class `Caching`**:
-  - `normalize(query)`: Trims and lowercases questions.
-  - `get_answer_from_cache(query)`: Retrieves previously generated answer for key `"{norm_query} [top_k={k}]"`.
-  - `save_query_and_answer(query, answer)`: Persists response to `data/cache/query_cache.json`.
-
----
-
-### 3.10 [`src/evaluator.py`](src/evaluator.py)
-- **Class `Evaluator`**:
-  - `check_is_valid(raw, student)`: Validates that student source matches ground truth file and has character-span **IoU $\ge 0.05$**.
-  - `check_top_k(raw, student_sources, k)`: Returns `True` if any source in top-$k$ is valid.
-  - `get_score()`: Computes Recall@1, Recall@3, Recall@5, and Recall@10.
-
----
-
-### 3.11 [`src/server.py`](src/server.py)
-FastAPI service exposing HTTP endpoints:
-- `GET /search?query={str}&k={int}`: Returns ranked top-$k$ source spans.
-- `GET /answer?query={str}&k={int}`: Returns cached or generated answer with source context.
-
----
-
-### 3.12 [`src/__main__.py`](src/__main__.py)
-CLI powered by Python Fire exposing all system commands:
-- `index`: Builds lexical and semantic indices.
-- `search`: Queries the hybrid searcher for a single prompt.
-- `search_dataset`: Batch searches an unanswered question file.
-- `answer`: Generates an answer for a single prompt.
-- `answer_dataset`: Generates answers for batch search outputs.
-- `evaluate`: Evaluates student search results against ground-truth datasets.
-- `serve`: Launches the FastAPI server via Uvicorn.
+- **`MinimalSource`**: `id`, `text`, `file_path`, `first_character_index`, `last_character_index`
+- **`UnansweredQuestion` / `AnsweredQuestion`**: Question text + ground-truth `sources` and `answer`
+- **`MinimalSearchResults` / `StudentSearchResults`**: Retrieved `MinimalSource` list per question (`k` results)
+- **`MinimalAnswer` / `StudentSearchResultsAndAnswer`**: Retrieved sources plus the generated `answer`

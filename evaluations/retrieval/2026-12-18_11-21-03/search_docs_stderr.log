@@ -1,3 +1,0 @@
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 14832.06it/s]
-Searching questions:   0%|          | 0/100 [00:00<?, ?it/s]Searching questions:   1%|          | 1/100 [00:00<00:40,  2.43it/s]Searching questions:  35%|███▌      | 35/100 [00:00<00:00, 88.88it/s]Searching questions:  70%|███████   | 70/100 [00:00<00:00, 157.62it/s]Searching questions: 100%|██████████| 100/100 [00:00<00:00, 141.75it/s]
